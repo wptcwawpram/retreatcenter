@@ -27,11 +27,21 @@ export async function POST(request: NextRequest) {
       .limit(1)
       .maybeSingle();
 
-    if (!profile?.email) {
+    if (!profile?.id) {
       return NextResponse.json({ error: "No staff account found with this phone number" }, { status: 404 });
     }
 
-    return NextResponse.json({ email: profile.email });
+    // Use the actual auth login email, not the profile email - these can diverge
+    // (e.g. profile email updated to a real address while the auth email stayed a
+    // placeholder), which would otherwise make every phone login fail.
+    const { data: authUser } = await supabase.auth.admin.getUserById(profile.id);
+    const email = authUser?.user?.email || profile.email;
+
+    if (!email) {
+      return NextResponse.json({ error: "No staff account found with this phone number" }, { status: 404 });
+    }
+
+    return NextResponse.json({ email });
   } catch (error) {
     console.error("Phone lookup error:", error);
     return NextResponse.json({ error: "Lookup failed" }, { status: 500 });

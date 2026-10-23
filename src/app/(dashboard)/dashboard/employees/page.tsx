@@ -235,12 +235,24 @@ export default function EmployeesPage() {
       const normalized = editPhone.replace(/\D/g, "");
       const last9 = normalized.slice(-9);
       const phoneFormatted = normalized ? (normalized.startsWith("233") ? `+${normalized}` : `+233${last9}`) : null;
+
+      // Email changes must sync the auth login email too (server-side) so login
+      // doesn't break. Do this first; abort the save if it fails.
+      const newEmail = editEmail.trim();
+      if (newEmail && newEmail !== editItem.email) {
+        const res = await fetch("/api/employees/sync-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: editItem.id, email: newEmail }),
+        });
+        if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error || "Could not update email"); return; }
+      }
+
       const { error } = await supabase
         .from("profiles")
         .update({
           full_name: editName,
           phone: phoneFormatted || editPhone || null,
-          email: editEmail.trim() || editItem.email || null,
           role: finalRole,
           is_active: editActive,
           dashboard_access: accessToSave,

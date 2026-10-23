@@ -33,7 +33,19 @@ export async function POST(request: NextRequest) {
     );
 
     const updates: Record<string, string | null> = { full_name: full_name.trim(), phone: phone || null };
-    if (email?.trim()) updates.email = email.trim();
+
+    // Keep the auth login email in sync with the profile email. Without this the
+    // two diverge and phone login + email 2FA break (they resolve the auth email).
+    if (email?.trim()) {
+      updates.email = email.trim();
+      const { error: authErr } = await service.auth.admin.updateUserById(user.id, {
+        email: email.trim(),
+        email_confirm: true,
+      });
+      if (authErr) {
+        return NextResponse.json({ error: "That email is already in use or invalid." }, { status: 400 });
+      }
+    }
 
     const { error } = await service
       .from("profiles")
