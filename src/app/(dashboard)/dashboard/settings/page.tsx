@@ -29,7 +29,7 @@ const DEFAULTS: SettingsMap = {
   price_6in1: "270",
   price_suite_fan: "350",
   price_suite_ac: "500",
-  price_apartment: "750",
+  price_apartment: "1000",
   price_faith_hall_no_ac: "400",
   price_faith_hall_ac: "550",
   price_pavilion_canopy: "900",
@@ -298,7 +298,7 @@ export default function SettingsPage() {
                 { key: "price_6in1", label: "6 in 1 Room" },
                 { key: "price_suite_fan", label: "Suite (Fan)" },
                 { key: "price_suite_ac", label: "Suite (AC)" },
-                { key: "price_apartment", label: "Holy Family Apartment" },
+                { key: "price_apartment", label: "Holy Family Apartment (whole, per night)" },
               ].map((r) => (
                 <PriceField key={r.key} label={r.label} value={settings[r.key]} onChange={(v) => update(r.key, v)} />
               ))}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { notifyAdmin } from "@/lib/notify-admin";
+import { selectionHasApartment, checkApartment } from "@/lib/holy-family";
 
 // Use service role key so public booking form can insert without auth
 function createServiceClient() {
@@ -21,6 +22,16 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = createServiceClient();
+
+    // Holy Family Apartment = whole building: reserve all its rooms, or refuse if any is taken
+    let reservedRoomIds: string[] = Array.isArray(booking.room_ids) ? booking.room_ids : [];
+    if (selectionHasApartment(booking.selection)) {
+      const apt = await checkApartment(supabase, booking.check_in, booking.check_out);
+      if (!apt.available) {
+        return NextResponse.json({ error: "Sorry, the Holy Family Apartment is not available for those dates. Please choose different dates or another room." }, { status: 409 });
+      }
+      reservedRoomIds = Array.from(new Set([...reservedRoomIds, ...apt.roomIds]));
+    }
 
     // 1. Find or create guest
     let guestRecord;
@@ -58,7 +69,7 @@ export async function POST(request: NextRequest) {
     const totalAmount = Number(booking.total_amount) || 0;
     const baseInsert = {
       guest_id: guestRecord.id,
-      room_ids: booking.room_ids || [],
+      room_ids: reservedRoomIds,
       check_in: booking.check_in,
       check_out: booking.check_out,
       nights: booking.nights || 1,
@@ -99,6 +110,14 @@ export async function POST(request: NextRequest) {
       } else {
         bookingRecord = data;
       }
+    }
+
+    // Mirror reserved rooms into the junction table used by check-in
+    if (reservedRoomIds.length > 0) {
+      await supabase
+        .from("booking_rooms")
+        .insert(reservedRoomIds.map((room_id) => ({ booking_id: bookingRecord.id, room_id })))
+        .then(() => {}, () => {});
     }
 
     // 3. Notify admin (non-blocking) - income is only recorded when payment is actually received

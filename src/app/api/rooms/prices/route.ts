@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { getApartmentPrice, APARTMENT_LABEL, APARTMENT_SLUG } from "@/lib/holy-family";
 
 function createServiceClient() {
   return createServerClient(
@@ -47,12 +48,22 @@ export async function GET() {
       }
     });
 
-    const types = Array.from(typeMap.entries()).map(([type, price]) => ({
-      type,
-      label: TYPE_LABELS[type] || type,
-      slug: TYPE_SLUGS[type] || type.toLowerCase(),
-      price,
-    }));
+    const types = Array.from(typeMap.entries())
+      .filter(([type]) => type !== "APARTMENT")
+      .map(([type, price]) => ({
+        type,
+        label: TYPE_LABELS[type] || type,
+        slug: TYPE_SLUGS[type] || type.toLowerCase(),
+        price,
+      }));
+
+    // Whole Holy Family Apartment: priced per night from Settings > Pricing
+    types.push({
+      type: "APARTMENT",
+      label: APARTMENT_LABEL,
+      slug: APARTMENT_SLUG,
+      price: await getApartmentPrice(supabase),
+    });
 
     return NextResponse.json({ types });
   } catch (error) {

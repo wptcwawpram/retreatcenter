@@ -26,7 +26,7 @@ const LOCATIONS = [
   { value: "Administration", label: "Administration", icon: Building2, description: "Admin offices, reception, shop" },
   { value: "Faith Block", label: "Faith Block", icon: Church, description: "Rooms 1-12, Suite 1 & 2" },
   { value: "Dominion Block", label: "Dominion Block", icon: Home, description: "Rooms 13-21" },
-  { value: "Holy Family", label: "Holy Family", icon: Home, description: "3 rooms, hall, dining (kitchen disabled)" },
+  { value: "Holy Family", label: "Holy Family", icon: Home, description: "3 rooms, hall, dining, kitchen" },
   { value: "Dining", label: "Dining", icon: ChefHat, description: "Main kitchen & dining area" },
   { value: "Store", label: "Store", icon: Warehouse, description: "Main store rooms" },
   { value: "Reception Store", label: "Reception Store", icon: Store, description: "Store room in reception" },

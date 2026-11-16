@@ -59,7 +59,7 @@ const DEFAULT_ROOM_OPTIONS = [
   { label: "6 IN 1", price: 270, slug: "6-in-1" },
   { label: "Suite (Fan)", price: 350, slug: "suite-fan" },
   { label: "Suite (AC)", price: 750, slug: "suite-ac" },
-  { label: "Holy Family Apartment", price: 750, slug: "holy-family-apartment" },
+  { label: "Holy Family Apartment", price: 1000, slug: "holy-family-apartment" },
 ];
 
 const DEFAULT_HALL_OPTIONS = [
@@ -217,7 +217,6 @@ function BookingPage() {
           } else {
             const typeMap: Record<string, string> = {
               "2_IN_1": "2 IN 1", "3_IN_1": "3 IN 1", "4_IN_1": "4 IN 1", "6_IN_1": "6 IN 1",
-              "APARTMENT": "Holy Family Apartment",
             };
             const label = typeMap[r.type];
             if (label) counts[label] = (counts[label] || 0) + 1;
@@ -225,6 +224,8 @@ function BookingPage() {
         });
         counts["Suite (Fan)"] = suitePool;
         counts["Suite (AC)"] = suitePool;
+        // The whole apartment is one unit: available only if all its rooms are free
+        counts["Holy Family Apartment"] = data.apartment?.available ? 1 : 0;
         setAvailability(counts);
       })
       .catch(() => setAvailability({}))
@@ -358,6 +359,14 @@ function BookingPage() {
             special_requests: formData.specialRequests || undefined,
             hall_days: activeHalls.length > 0 ? hallDays : 0,
             hall_amount: hallPrice,
+            // Tells the server which rooms were chosen (e.g. so the Holy Family
+            // Apartment reserves all of its rooms)
+            selection: {
+              bookingType,
+              isLodging: isLodging === "yes",
+              selectedRoom: bookingType === "individual" ? selectedRoom : undefined,
+              roomQuantities: bookingType === "group" ? roomQuantities : undefined,
+            },
           },
         }),
       });
@@ -806,8 +815,11 @@ function BookingPage() {
                             const thisQty = roomQuantities[r.label] || 0;
                             // Suite max is always pool-aware: thisQty + remaining slots.
                             // This enforces the shared cap whether or not dates are selected.
+                            const isApartment = r.label === "Holy Family Apartment";
                             const effectiveMax = isSuite
                               ? thisQty + suiteRemaining
+                              : isApartment
+                              ? (count !== undefined ? count : 1) // one whole apartment
                               : count !== undefined ? count : 20;
                             const poolFull = isSuite && suiteAvailFetched && suitePool > 0 && suiteRemaining === 0 && thisQty === 0;
                             const availLabel = isSuite

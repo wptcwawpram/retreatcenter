@@ -27,14 +27,29 @@ import type { Booking, Guest, FinanceAccount, BookingSelection } from "@/lib/sup
 
 type BookingWithGuest = Booking & { guest: Guest };
 
-const ROOM_OPTIONS = [
+const DEFAULT_ROOM_OPTIONS = [
   { label: "2 IN 1", price: 150, type: "2_IN_1" },
   { label: "4 IN 1", price: 200, type: "4_IN_1" },
   { label: "6 IN 1", price: 270, type: "6_IN_1" },
   { label: "Suite (Fan)", price: 350, type: "SUITE_FAN" },
   { label: "Suite (AC)", price: 750, type: "SUITE_AC" },
-  { label: "Holy Family Apartment", price: 750, type: "APARTMENT" },
+  { label: "Holy Family Apartment", price: 1000, type: "APARTMENT" },
 ];
+
+// Live room prices (driven by Settings > Pricing), falling back to the defaults
+function useRoomOptions() {
+  const [options, setOptions] = useState(DEFAULT_ROOM_OPTIONS);
+  useEffect(() => {
+    fetch("/api/rooms/prices")
+      .then((r) => r.json())
+      .then((data) => {
+        const byType = new Map<string, number>((data.types || []).map((t: { type: string; price: number }) => [t.type, Number(t.price)]));
+        setOptions(DEFAULT_ROOM_OPTIONS.map((o) => (byType.has(o.type) ? { ...o, price: byType.get(o.type)! } : o)));
+      })
+      .catch(() => {});
+  }, []);
+  return options;
+}
 
 const DEFAULT_HALL_OPTIONS = [
   { label: "Faith Hall (without AC)", price: 400 },
@@ -61,6 +76,7 @@ function NewBookingDialog({
   existingGuests: Guest[];
   onSuccess: () => void;
 }) {
+  const ROOM_OPTIONS = useRoomOptions();
   // Guest mode
   const [guestMode, setGuestMode] = useState<"existing" | "new">("new");
   const [selectedGuestId, setSelectedGuestId] = useState("");
@@ -181,7 +197,7 @@ function NewBookingDialog({
       });
     }
     return lines;
-  }, [isLodging, selectedRoom, nights, bookingType, roomQuantities]);
+  }, [isLodging, selectedRoom, nights, bookingType, roomQuantities, ROOM_OPTIONS]);
 
   const roomPrice = roomBreakdownLines.reduce((s, l) => s + l.amount, 0);
 
@@ -505,7 +521,7 @@ function NewBookingDialog({
                             value={roomQuantities[r.label] || 0}
                             onChange={(val) => setRoomQuantities((prev) => ({ ...prev, [r.label]: val }))}
                             min={0}
-                            max={20}
+                            max={r.type === "APARTMENT" ? 1 : 20}
                           />
                         </div>
                       ))}
@@ -704,6 +720,7 @@ function EditBookingDialog({
   onOpenChange: (o: boolean) => void;
   onSuccess: () => void;
 }) {
+  const ROOM_OPTIONS = useRoomOptions();
   const sel = booking.selection || null;
   const hasSelection = !!sel;
 
@@ -784,7 +801,7 @@ function EditBookingDialog({
       });
     }
     return lines;
-  }, [isLodging, roomMode, selectedRoom, nights, roomQuantities]);
+  }, [isLodging, roomMode, selectedRoom, nights, roomQuantities, ROOM_OPTIONS]);
 
   const hallOption = HALL_OPTIONS.find((h) => h.label === selectedHall);
   const structuredRoomPrice = roomBreakdownLines.reduce((s, l) => s + l.amount, 0);
@@ -959,7 +976,7 @@ function EditBookingDialog({
                         <p className="text-xs font-medium">{r.label}</p>
                         <p className="text-[10px] text-muted-foreground">GH₵{r.price}/night</p>
                       </div>
-                      <NumberStepper value={roomQuantities[r.label] || 0} onChange={(val) => setRoomQuantities((prev) => ({ ...prev, [r.label]: val }))} min={0} max={20} />
+                      <NumberStepper value={roomQuantities[r.label] || 0} onChange={(val) => setRoomQuantities((prev) => ({ ...prev, [r.label]: val }))} min={0} max={r.type === "APARTMENT" ? 1 : 20} />
                     </div>
                   ))}
                 </div>

@@ -139,7 +139,7 @@ const SEED_ROOMS = [
   {
     number: "HF1",
     name: "Holy Family Room 1",
-    type: "APARTMENT" as const,
+    type: "2_IN_1" as const,
     building: "Holy Family",
     floor: 0,
     capacity: 2,
@@ -157,7 +157,7 @@ const SEED_ROOMS = [
   {
     number: "HF2",
     name: "Holy Family Room 2",
-    type: "APARTMENT" as const,
+    type: "2_IN_1" as const,
     building: "Holy Family",
     floor: 0,
     capacity: 2,
@@ -175,7 +175,7 @@ const SEED_ROOMS = [
   {
     number: "HF3",
     name: "Holy Family Room 3",
-    type: "APARTMENT" as const,
+    type: "3_IN_1" as const,
     building: "Holy Family",
     floor: 0,
     capacity: 3,

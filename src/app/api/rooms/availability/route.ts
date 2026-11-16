@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { checkApartment } from "@/lib/holy-family";
 
 function createServiceClient() {
   return createServerClient(
@@ -62,10 +63,14 @@ export async function GET(request: NextRequest) {
     // Filter out booked rooms
     const available = (allRooms || []).filter((r) => !bookedRoomIds.has(r.id));
 
+    // Whole Holy Family Apartment is free only if every one of its rooms is free
+    const apartment = await checkApartment(supabase, checkIn, checkOut);
+
     return NextResponse.json({
       available,
       total: allRooms?.length ?? 0,
       booked: bookedRoomIds.size,
+      apartment: { available: apartment.available },
     });
   } catch (error) {
     console.error("Availability check error:", error);
