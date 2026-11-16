@@ -195,7 +195,6 @@ export const ROOMS = [
       "Private Hall",
       "Dining Area",
       "Full Kitchen",
-      "Air Conditioning",
       "Fridge",
       "Living Room with TV",
       "Reception Access",
