@@ -105,22 +105,27 @@ export async function getGuests() {
   return data as Guest[];
 }
 
+// Guest writes go through /api/guests (server, service role) so they work for
+// every staff role and return readable errors.
 export async function createGuest(guest: Omit<Guest, "id" | "created_at" | "updated_at">) {
-  const { data, error } = await supabase()
-    .from("guests")
-    .insert(guest)
-    .select()
-    .single();
-  if (error) throw error;
-  return data as Guest;
+  const res = await fetch("/api/guests", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(guest),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || "Could not register the guest");
+  return json.guest as Guest;
 }
 
 export async function updateGuest(id: string, updates: Partial<Omit<Guest, "id" | "created_at" | "updated_at">>) {
-  const { error } = await supabase()
-    .from("guests")
-    .update(updates)
-    .eq("id", id);
-  if (error) throw error;
+  const res = await fetch("/api/guests", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, updates }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || "Could not update the guest");
 }
 
 export async function deleteGuest(id: string) {

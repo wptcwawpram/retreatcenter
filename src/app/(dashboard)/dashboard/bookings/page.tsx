@@ -128,6 +128,16 @@ function NewBookingDialog({
   const [discountType, setDiscountType] = useState<"amount" | "percent">("amount");
   const [discountValue, setDiscountValue] = useState<string>("");
 
+  // Past record: enter an old stay for the books. No SMS, no payment link,
+  // no availability lock-out, rooms' current status untouched.
+  const [pastRecord, setPastRecord] = useState(false);
+  const [recordStatus, setRecordStatus] = useState<"CHECKED_OUT" | "CHECKED_IN" | "CONFIRMED" | "CANCELLED">("CHECKED_OUT");
+  const [recordPaid, setRecordPaid] = useState("");
+  const [recordMethod, setRecordMethod] = useState("CASH");
+  const [recordPaidOn, setRecordPaidOn] = useState("");
+  const todayStr = new Date().toISOString().split("T")[0];
+  const isPastDate = !!checkIn && checkIn < todayStr;
+
   // Submission
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -242,6 +252,7 @@ function NewBookingDialog({
     setNeedsHall(false); setSelectedHall(""); setHallDays(1); setNeedsGrounds(false);
     setCheckIn(""); setCheckOut(""); setSpecialRequests("");
     setDiscountType("amount"); setDiscountValue("");
+    setPastRecord(false); setRecordStatus("CHECKED_OUT"); setRecordPaid(""); setRecordMethod("CASH"); setRecordPaidOn("");
     setError(""); setSuccess("");
   }, []);
 
@@ -263,6 +274,10 @@ function NewBookingDialog({
     }
     if (finalAmount <= 0 && totalAmount > 0) {
       setError("Discount cannot exceed the total amount.");
+      return;
+    }
+    if (pastRecord && (parseFloat(recordPaid) || 0) > finalAmount) {
+      setError("Amount paid cannot be more than the final total.");
       return;
     }
 
@@ -310,13 +325,23 @@ function NewBookingDialog({
             },
           },
           source, // dashboard adds source
+          record_only: pastRecord
+            ? {
+                status: recordStatus,
+                paid_amount: parseFloat(recordPaid) || 0,
+                method: recordMethod,
+                paid_on: recordPaidOn || checkIn,
+              }
+            : undefined,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create booking");
 
-      setSuccess(`Booking created! Reference: ${data.booking.reference}`);
+      setSuccess(pastRecord
+        ? `Past record saved (no messages sent). Reference: ${data.booking.reference}`
+        : `Booking created! Reference: ${data.booking.reference}`);
       onSuccess();
 
       // Close after a moment
@@ -686,6 +711,61 @@ function NewBookingDialog({
               </div>
             </div>
 
+            {/* ─── Past record ─── */}
+            <div className={`space-y-3 rounded-xl border p-4 ${pastRecord ? "border-amber-500/40 bg-amber-500/5" : isPastDate ? "border-amber-500/40 bg-card" : "border-border/60 bg-card"}`}>
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input type="checkbox" checked={pastRecord} onChange={(e) => setPastRecord(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                <span>
+                  <span className="text-sm font-semibold">Past record (for the books only)</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Enter an old stay. The guest gets no SMS or payment link, the dates are not blocked against current bookings, and today&apos;s room statuses are not touched.
+                  </span>
+                  {isPastDate && !pastRecord && (
+                    <span className="block text-xs font-medium text-amber-600 mt-1">The check-in date is in the past. Tick this if you are entering an old record.</span>
+                  )}
+                </span>
+              </label>
+              {pastRecord && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Stay status</Label>
+                    <select value={recordStatus} onChange={(e) => setRecordStatus(e.target.value as typeof recordStatus)}
+                      className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                      <option value="CHECKED_OUT">Stayed and checked out</option>
+                      <option value="CHECKED_IN">Still in house</option>
+                      <option value="CONFIRMED">Confirmed (not arrived)</option>
+                      <option value="CANCELLED">Cancelled / no-show</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Amount already paid (GH₵)</Label>
+                    <Input type="number" min="0" step="0.01" placeholder="0.00" value={recordPaid} onChange={(e) => setRecordPaid(e.target.value)} className="h-9" />
+                  </div>
+                  {(parseFloat(recordPaid) || 0) > 0 && (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Paid by</Label>
+                        <select value={recordMethod} onChange={(e) => setRecordMethod(e.target.value)}
+                          className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring">
+                          <option value="CASH">Cash</option>
+                          <option value="MOBILE_MONEY">Mobile Money</option>
+                          <option value="BANK_TRANSFER">Bank Transfer</option>
+                          <option value="CARD">Card</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Date paid</Label>
+                        <Input type="date" value={recordPaidOn || checkIn} onChange={(e) => setRecordPaidOn(e.target.value)} className="h-9" />
+                      </div>
+                      <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+                        Saved in Payments and Accounting on that date. It is not added to any account balance, since that money was handled at the time.
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* ─── Error / Submit ─── */}
             {error && (
               <div className="flex items-start gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-400">
@@ -699,7 +779,7 @@ function NewBookingDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={submitting || finalAmount <= 0}>
-                {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" />Creating...</> : "Create Booking"}
+                {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-1.5" />{pastRecord ? "Saving record..." : "Creating..."}</> : pastRecord ? "Save Past Record" : "Create Booking"}
               </Button>
             </DialogFooter>
           </form>

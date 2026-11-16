@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 import { notifyAdmin } from "@/lib/notify-admin";
 import { selectionHasApartment, checkApartment } from "@/lib/holy-family";
 
@@ -12,10 +13,37 @@ function createServiceClient() {
   );
 }
 
+async function getAuthUser() {
+  const cookieStore = await cookies();
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { getAll: () => cookieStore.getAll(), setAll: (c) => { try { c.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); } catch {} } } },
+  );
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+}
+
+const RECORD_STATUSES = ["CHECKED_OUT", "CHECKED_IN", "CONFIRMED", "CANCELLED"];
+const PAY_METHODS = ["CASH", "MOBILE_MONEY", "CARD", "BANK_TRANSFER"];
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { guest, booking, source: bookingSource } = body;
+
+    // "Past record" from the dashboard: an old stay entered for the books.
+    // Staff only. No SMS, no admin alert, no payment link, no availability refusal.
+    const recordOnly = body.record_only && typeof body.record_only === "object" ? body.record_only : null;
+    let recordUserId: string | null = null;
+    if (recordOnly) {
+      const user = await getAuthUser();
+      if (!user) return NextResponse.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
+      recordUserId = user.id;
+      if (!RECORD_STATUSES.includes(recordOnly.status)) {
+        return NextResponse.json({ error: "Choose a valid stay status for the past record." }, { status: 400 });
+      }
+    }
 
     if (!guest?.full_name || !guest?.phone || !booking?.check_in || !booking?.check_out) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -27,7 +55,7 @@ export async function POST(request: NextRequest) {
     let reservedRoomIds: string[] = Array.isArray(booking.room_ids) ? booking.room_ids : [];
     if (selectionHasApartment(booking.selection)) {
       const apt = await checkApartment(supabase, booking.check_in, booking.check_out);
-      if (!apt.available) {
+      if (!apt.available && !recordOnly) {
         return NextResponse.json({ error: "Sorry, the Holy Family Apartment is not available for those dates. Please choose different dates or another room." }, { status: 409 });
       }
       reservedRoomIds = Array.from(new Set([...reservedRoomIds, ...apt.roomIds]));
@@ -67,7 +95,9 @@ export async function POST(request: NextRequest) {
 
     // 2. Create booking (NO SMS here — SMS is sent only after payment succeeds)
     const totalAmount = Number(booking.total_amount) || 0;
-    const baseInsert = {
+    const recordPaid = recordOnly ? Math.min(Math.max(Number(recordOnly.paid_amount) || 0, 0), totalAmount) : 0;
+    const recordStatus = recordOnly?.status as string | undefined;
+    const baseInsert: Record<string, unknown> = {
       guest_id: guestRecord.id,
       room_ids: reservedRoomIds,
       check_in: booking.check_in,
@@ -76,17 +106,22 @@ export async function POST(request: NextRequest) {
       adults: booking.adults || 1,
       children: booking.children || 0,
       total_amount: totalAmount,
-      paid_amount: 0,
-      balance: totalAmount,
-      status: "PENDING",
+      paid_amount: recordPaid,
+      balance: Math.max(0, totalAmount - recordPaid),
+      status: recordStatus || "PENDING",
       booking_type: booking.booking_type || "INDIVIDUAL",
       special_requests: booking.special_requests || null,
       hall_id: booking.hall_id || null,
       hall_days: booking.hall_days || 0,
       hall_amount: booking.hall_amount || 0,
-      payment_status: "UNPAID",
+      payment_status: recordPaid <= 0 ? "UNPAID" : recordPaid >= totalAmount ? "PAID" : "PARTIAL",
       source: bookingSource || "WEBSITE",
     };
+    if (recordOnly) {
+      // Stamp the stay's own dates, not today
+      if (recordStatus === "CHECKED_IN" || recordStatus === "CHECKED_OUT") baseInsert.checked_in_at = `${booking.check_in}T12:00:00Z`;
+      if (recordStatus === "CHECKED_OUT") baseInsert.checked_out_at = `${booking.check_out}T12:00:00Z`;
+    }
     // Optional columns from migration-booking-discount.sql — dropped on retry if absent
     const fullInsert = {
       ...baseInsert,
@@ -95,7 +130,7 @@ export async function POST(request: NextRequest) {
       discount_type: booking.discount_type || null,
       discount_value: Number(booking.discount_value) || 0,
       discount_amount: Number(booking.discount_amount) || 0,
-      selection: booking.selection || null,
+      selection: booking.selection ? { ...booking.selection, ...(recordOnly ? { pastRecord: true } : {}) } : null,
     };
 
     let bookingRecord;
@@ -118,6 +153,56 @@ export async function POST(request: NextRequest) {
         .from("booking_rooms")
         .insert(reservedRoomIds.map((room_id) => ({ booking_id: bookingRecord.id, room_id })))
         .then(() => {}, () => {});
+    }
+
+    if (recordOnly) {
+      // Payment already received at the time: log it on its own date so Payments
+      // and Accounting are complete. Not added to any account balance (that money
+      // was handled back then). Nothing is sent to anyone.
+      if (recordPaid > 0) {
+        const method = PAY_METHODS.includes(recordOnly.method) ? recordOnly.method : "CASH";
+        const paidOn = /^\d{4}-\d{2}-\d{2}$/.test(String(recordOnly.paid_on || "")) ? String(recordOnly.paid_on) : booking.check_in;
+        const { data: payment, error: payErr } = await supabase
+          .from("payments")
+          .insert({
+            booking_id: bookingRecord.id,
+            amount: recordPaid,
+            method,
+            status: "COMPLETED",
+            reference: `REC-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            notes: "Past record entered by staff",
+            recorded_by: recordUserId,
+            created_at: `${paidOn}T12:00:00Z`,
+          })
+          .select()
+          .single();
+        if (payErr) console.error("Past record payment error:", payErr);
+        const fin: Record<string, unknown> = {
+          type: "INCOME",
+          category: "Booking Payment",
+          description: `${method} payment for booking ${bookingRecord.reference} (${guest.full_name}) - past record`,
+          amount: recordPaid,
+          date: paidOn,
+          booking_id: bookingRecord.id,
+          account_id: null,
+          reference: bookingRecord.reference,
+          payment_method: method,
+          recorded_by: recordUserId,
+          payment_id: payment?.id || null,
+        };
+        const { error: finErr } = await supabase.from("finance_records").insert(fin);
+        if (finErr && /column/i.test(finErr.message)) {
+          delete fin.payment_id;
+          await supabase.from("finance_records").insert(fin);
+        } else if (finErr) {
+          console.error("Past record finance error:", finErr);
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        booking: { id: bookingRecord.id, reference: bookingRecord.reference, total_amount: totalAmount, deposit: 0 },
+        payment: null,
+      });
     }
 
     // 3. Notify admin (non-blocking) - income is only recorded when payment is actually received

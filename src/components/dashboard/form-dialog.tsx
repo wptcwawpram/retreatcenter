@@ -66,6 +66,21 @@ export function FormDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Parent opened the dialog (e.g. "Add Guest" button): start from a clean form,
+  // not whatever was typed last time
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      const defaults: Record<string, unknown> = {};
+      fields.forEach((f) => {
+        defaults[f.name] = initialValues?.[f.name] ?? f.defaultValue ?? (f.type === "checkbox" ? false : "");
+      });
+      setValues(defaults);
+      setError("");
+    }
+  }
+
   // Reset when dialog opens with new initialValues
   const handleOpenChange = (o: boolean) => {
     if (o) {
@@ -87,7 +102,10 @@ export function FormDialog({
       await onSubmit(values);
       onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      const msg = err instanceof Error ? err.message
+        : err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message)
+        : "Something went wrong";
+      setError(msg);
     } finally {
       setSubmitting(false);
     }

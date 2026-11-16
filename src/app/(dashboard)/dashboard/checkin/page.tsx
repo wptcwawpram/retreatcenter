@@ -57,6 +57,14 @@ export default function CheckInPage() {
   const [showCheckoutDialog, setShowCheckoutDialog] = useState(false);
 
   const today = new Date().toISOString().split("T")[0];
+  // "Past stay - record only": no SMS, booking dates used, room statuses untouched.
+  // Ticked automatically when the stay has already ended.
+  const [recordOnly, setRecordOnly] = useState(false);
+  const [recordFor, setRecordFor] = useState<string | null>(null);
+  if ((selectedBooking?.id ?? null) !== recordFor) {
+    setRecordFor(selectedBooking?.id ?? null);
+    setRecordOnly(!!selectedBooking && selectedBooking.check_out < today);
+  }
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -87,11 +95,11 @@ export default function CheckInPage() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const arrivals = bookings.filter((b) =>
-    b.check_in >= today && ["PENDING", "CONFIRMED"].includes(b.status),
-  );
+  // Arrivals include overdue ones (check-in date already passed, never checked in)
+  // so older bookings can still be processed. Departures include overdue check-outs.
+  const arrivals = bookings.filter((b) => ["PENDING", "CONFIRMED"].includes(b.status));
   const departures = bookings.filter((b) =>
-    b.check_out === today && b.status === "CHECKED_IN",
+    b.check_out <= today && b.status === "CHECKED_IN",
   );
   const inHouse = bookings.filter((b) => b.status === "CHECKED_IN");
 
@@ -118,6 +126,7 @@ export default function CheckInPage() {
           booking_id: selectedBooking.id,
           action: "checkin",
           room_ids: selectedRooms,
+          silent: recordOnly,
         }),
       });
       if (!res.ok) {
@@ -145,6 +154,7 @@ export default function CheckInPage() {
         body: JSON.stringify({
           booking_id: selectedBooking.id,
           action: "checkout",
+          silent: recordOnly,
         }),
       });
       if (!res.ok) {
@@ -195,7 +205,7 @@ export default function CheckInPage() {
         <div className="rounded-xl border border-border/60 bg-card p-4 text-center">
           <LogIn className="h-5 w-5 text-blue-500 mx-auto mb-1" />
           <p className="text-2xl font-bold">{arrivals.length}</p>
-          <p className="text-xs text-muted-foreground">Upcoming Arrivals</p>
+          <p className="text-xs text-muted-foreground">Arrivals (incl. overdue)</p>
         </div>
         <div className="rounded-xl border border-border/60 bg-card p-4 text-center">
           <LogOut className="h-5 w-5 text-amber-500 mx-auto mb-1" />
@@ -272,7 +282,12 @@ export default function CheckInPage() {
                   <div className="flex items-center gap-2 mb-1">
                     <p className="font-semibold text-sm truncate">{booking.guest?.full_name || "Unknown Guest"}</p>
                     <Badge variant="outline" className="text-[10px] shrink-0">{booking.reference}</Badge>
-                    {tab === "arrivals" && booking.check_in !== today && (
+                    {tab === "arrivals" && booking.check_in < today && (
+                      <Badge className="text-[10px] shrink-0 bg-amber-500/10 text-amber-700 border border-amber-500/20">
+                        Overdue: was due {formatDate(booking.check_in)}
+                      </Badge>
+                    )}
+                    {tab === "arrivals" && booking.check_in > today && (
                       <Badge className="text-[10px] shrink-0 bg-blue-500/10 text-blue-600 border border-blue-500/20">
                         Arriving {formatDate(booking.check_in)}
                       </Badge>
@@ -432,6 +447,14 @@ export default function CheckInPage() {
                   </div>
                 );
               })()}
+
+              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-muted/40 text-sm cursor-pointer">
+                <input type="checkbox" checked={recordOnly} onChange={(e) => setRecordOnly(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                <span>
+                  <span className="font-medium">Past stay - record only</span>
+                  <span className="block text-xs text-muted-foreground">No SMS to the guest, uses the booking&apos;s own dates, and leaves today&apos;s room statuses alone.</span>
+                </span>
+              </label>
             </div>
           )}
 
@@ -490,7 +513,7 @@ export default function CheckInPage() {
                   <span className="text-red-700 dark:text-red-400">
                     <strong>Unsettled balance: {formatCurrency(Number(selectedBooking.balance))}</strong>
                     <br />
-                    <span className="text-xs">Guest will be notified of the outstanding amount.</span>
+                    <span className="text-xs">{recordOnly ? "Recorded only: the guest will not be messaged." : "Guest will be notified of the outstanding amount."}</span>
                   </span>
                 </div>
               )}
@@ -501,6 +524,14 @@ export default function CheckInPage() {
                   <span className="text-emerald-700 dark:text-emerald-400">All payments settled. Ready for check-out.</span>
                 </div>
               )}
+
+              <label className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-muted/40 text-sm cursor-pointer">
+                <input type="checkbox" checked={recordOnly} onChange={(e) => setRecordOnly(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                <span>
+                  <span className="font-medium">Past stay - record only</span>
+                  <span className="block text-xs text-muted-foreground">No SMS to the guest, uses the booking&apos;s own dates, and leaves today&apos;s room statuses alone.</span>
+                </span>
+              </label>
             </div>
           )}
 
