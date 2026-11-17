@@ -188,18 +188,8 @@ export const ROOMS = [
     capacity: 7,
     beds: 7,
     description:
-      "The entire Holy Family building, all to yourselves: three bedrooms (sleeps 7), plus its own hall, dining area and kitchen. Priced for the whole apartment per night - ideal for families, small retreats and VIP guests.",
-    amenities: [
-      "Whole Apartment (3 Bedrooms)",
-      "Sleeps 7",
-      "Private Hall",
-      "Dining Area",
-      "Full Kitchen",
-      "Fridge",
-      "Living Room with TV",
-      "Reception Access",
-      "Room Service",
-    ],
+      "The whole Holy Family apartment: three bedrooms with a dining area and hall. Priced for the whole apartment per night.",
+    amenities: ["3 Bedrooms", "Dining Area", "Hall"],
     featured: true,
   },
 ] as const;
