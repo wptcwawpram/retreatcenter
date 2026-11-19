@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { sendSms } from "@/lib/hubtel-sms";
 import { renderMessage } from "@/lib/message-templates";
 import crypto from "crypto";
+import { actorHeaders } from "@/lib/audit";
 
 function getAppUrl() {
   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
@@ -30,11 +31,11 @@ async function getAuthUser() {
   return user;
 }
 
-function serviceClient() {
+function serviceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
     const normalized = phone.replace(/\D/g, "");
     const last9 = normalized.slice(-9);
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(admin?.id);
 
     const { data: existing } = await supabase
       .from("profiles")

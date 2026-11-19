@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -13,11 +14,11 @@ async function getAuthUser() {
   return user;
 }
 
-function serviceClient() {
+function serviceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -53,7 +54,7 @@ export async function GET() {
   try {
     const user = await getAuthUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
     const { data, error } = await supabase
       .from("deleted_items")
       .select("*")
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
     if (!table || !id) return NextResponse.json({ error: "table and id are required" }, { status: 400 });
     if (!ALLOWED.has(table)) return NextResponse.json({ error: `Table not supported by the bin: ${table}` }, { status: 400 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
 
     const { data: row, error: readErr } = await supabase.from(table).select("*").eq("id", id).single();
     if (readErr || !row) return NextResponse.json({ error: "Item not found" }, { status: 404 });
@@ -121,7 +122,7 @@ export async function PATCH(request: NextRequest) {
     const { trashId } = await request.json();
     if (!trashId) return NextResponse.json({ error: "trashId is required" }, { status: 400 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
     const { data: trash, error: readErr } = await supabase.from("deleted_items").select("*").eq("id", trashId).single();
     if (readErr || !trash) return NextResponse.json({ error: "Bin item not found" }, { status: 404 });
 
@@ -144,7 +145,7 @@ export async function DELETE(request: NextRequest) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { trashId, all } = await request.json();
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
 
     if (all) {
       await supabase.from("deleted_items").delete().neq("id", "00000000-0000-0000-0000-000000000000");

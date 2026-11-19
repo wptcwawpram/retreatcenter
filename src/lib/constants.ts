@@ -208,6 +208,7 @@ export const ALL_DASHBOARD_PAGES = [
   { key: "utilities", label: "Utilities" },
   { key: "messaging", label: "Messaging" },
   { key: "settings", label: "Settings" },
+  { key: "audit", label: "Audit Log" },
 ];
 
 // ─── Currency ───────────────────────────────────────────────────────────────

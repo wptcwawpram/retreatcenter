@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { sendSms } from "@/lib/hubtel-sms";
+import { actorHeaders } from "@/lib/audit";
 
 async function createAuthClient() {
   const cookieStore = await cookies();
@@ -19,11 +20,11 @@ async function createAuthClient() {
   );
 }
 
-function createServiceClient() {
+function createServiceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -36,7 +37,7 @@ export async function GET() {
     const { data: { user } } = await auth.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(user?.id);
     const { data, error } = await supabase
       .from("messages")
       .select("*")
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Phone number and message are required" }, { status: 400 });
     }
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(user?.id);
 
     // Try to send SMS
     let status = "SENT";

@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 import { notifyAdmin } from "@/lib/notify-admin";
 import { selectionHasApartment, checkApartment } from "@/lib/holy-family";
 
 // Use service role key so public booking form can insert without auth
-function createServiceClient() {
+function createServiceClient(actorId?: string | null, source?: string) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId, source) } },
   );
 }
 
@@ -35,11 +36,11 @@ export async function POST(request: NextRequest) {
     // "Past record" from the dashboard: an old stay entered for the books.
     // Staff only. No SMS, no admin alert, no payment link, no availability refusal.
     const recordOnly = body.record_only && typeof body.record_only === "object" ? body.record_only : null;
-    let recordUserId: string | null = null;
+    // Staff creating a booking from the dashboard are signed in; website guests are not.
+    const staffUser = await getAuthUser().catch(() => null);
+    const recordUserId: string | null = staffUser?.id ?? null;
     if (recordOnly) {
-      const user = await getAuthUser();
-      if (!user) return NextResponse.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
-      recordUserId = user.id;
+      if (!staffUser) return NextResponse.json({ error: "Your session has expired. Please sign in again." }, { status: 401 });
       if (!RECORD_STATUSES.includes(recordOnly.status)) {
         return NextResponse.json({ error: "Choose a valid stay status for the past record." }, { status: 400 });
       }
@@ -49,7 +50,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(recordUserId, recordUserId ? undefined : "website");
 
     // Holy Family Apartment = whole building: reserve all its rooms, or refuse if any is taken
     let reservedRoomIds: string[] = Array.isArray(booking.room_ids) ? booking.room_ids : [];
@@ -94,6 +95,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. Create booking (NO SMS here — SMS is sent only after payment succeeds)
+    let enteredByName: string | null = null;
+    if (recordOnly && recordUserId) {
+      const { data: prof } = await supabase.from("profiles").select("full_name").eq("id", recordUserId).maybeSingle();
+      enteredByName = (prof as { full_name?: string } | null)?.full_name ?? null;
+    }
     const totalAmount = Number(booking.total_amount) || 0;
     const recordPaid = recordOnly ? Math.min(Math.max(Number(recordOnly.paid_amount) || 0, 0), totalAmount) : 0;
     const recordStatus = recordOnly?.status as string | undefined;
@@ -118,6 +124,10 @@ export async function POST(request: NextRequest) {
       source: bookingSource || "WEBSITE",
     };
     if (recordOnly) {
+      // The booking shows the date it was actually made, not the day it was typed in.
+      // When it was entered (and by whom) is kept in selection.pastRecord + the audit log.
+      const bookedOn = /^\d{4}-\d{2}-\d{2}$/.test(String(recordOnly.booked_on || "")) ? String(recordOnly.booked_on) : booking.check_in;
+      baseInsert.created_at = `${bookedOn}T12:00:00Z`;
       // Stamp the stay's own dates, not today
       if (recordStatus === "CHECKED_IN" || recordStatus === "CHECKED_OUT") baseInsert.checked_in_at = `${booking.check_in}T12:00:00Z`;
       if (recordStatus === "CHECKED_OUT") baseInsert.checked_out_at = `${booking.check_out}T12:00:00Z`;
@@ -130,7 +140,12 @@ export async function POST(request: NextRequest) {
       discount_type: booking.discount_type || null,
       discount_value: Number(booking.discount_value) || 0,
       discount_amount: Number(booking.discount_amount) || 0,
-      selection: booking.selection ? { ...booking.selection, ...(recordOnly ? { pastRecord: true } : {}) } : null,
+      selection: booking.selection || recordOnly
+        ? {
+            ...(booking.selection || {}),
+            ...(recordOnly ? { pastRecord: { entered_at: new Date().toISOString(), entered_by: recordUserId, entered_by_name: enteredByName } } : {}),
+          }
+        : null,
     };
 
     let bookingRecord;

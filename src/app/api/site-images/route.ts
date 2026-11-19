@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { IMAGES } from "@/lib/images";
+import { actorHeaders } from "@/lib/audit";
 
-function createServiceClient() {
+function createServiceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -94,7 +95,7 @@ export async function POST(request: NextRequest) {
       slideIndex?: number; slideContent?: Record<string, string>;
     };
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(user?.id);
 
     if (slideIndex !== undefined && slideContent) {
       const { error } = await supabase
@@ -158,7 +159,7 @@ export async function DELETE(request: NextRequest) {
     const path = searchParams.get("path");
     if (!path) return NextResponse.json({ error: "Path required" }, { status: 400 });
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(user?.id);
     const { error } = await supabase
       .from("settings")
       .delete()

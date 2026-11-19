@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -13,11 +14,11 @@ async function getAuthUser() {
   return user;
 }
 
-function serviceClient() {
+function serviceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -26,7 +27,7 @@ export async function GET() {
     const user = await getAuthUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
 
     const [logsRes, statusRes] = await Promise.all([
       supabase.from("utility_logs").select("*").order("created_at", { ascending: false }).limit(100),
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "utility_type and event_type are required" }, { status: 400 });
     }
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
 
     // Insert log entry
     const { data, error } = await supabase
@@ -118,7 +119,7 @@ export async function DELETE(request: NextRequest) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Log ID required" }, { status: 400 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
     const { error } = await supabase.from("utility_logs").delete().eq("id", id);
     if (error) throw error;
 

@@ -9,7 +9,7 @@ import { ROLE_DASHBOARD_ACCESS } from "@/lib/constants";
 import {
   LayoutDashboard, BedDouble, CalendarCheck, SprayCan, Users,
   CreditCard, TrendingUp, MessageSquareWarning, Zap, Package,
-  UserCog, Send, Calendar, BarChart3, Settings, ClipboardCheck, DoorOpen,
+  UserCog, Send, Calendar, BarChart3, Settings, ClipboardCheck, DoorOpen, History,
 } from "lucide-react";
 
 const navGroups = [
@@ -52,7 +52,10 @@ const navGroups = [
   },
   {
     label: "",
-    items: [{ label: "Settings", href: "/dashboard/settings", icon: Settings }],
+    items: [
+      { label: "Audit Log", href: "/dashboard/audit", icon: History },
+      { label: "Settings", href: "/dashboard/settings", icon: Settings },
+    ],
   },
 ];
 

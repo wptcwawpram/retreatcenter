@@ -3,12 +3,13 @@ import { createServerClient } from "@supabase/ssr";
 import { sendSms } from "@/lib/hubtel-sms";
 import { storeOTP, verifyOTP } from "@/lib/otp";
 import { renderMessage } from "@/lib/message-templates";
+import { actorHeaders } from "@/lib/audit";
 
 function serviceClient() {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(null, "onboarding") } },
   );
 }
 

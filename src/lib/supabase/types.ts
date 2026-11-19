@@ -65,6 +65,8 @@ export interface BookingSelection {
   selectedHall?: string;
   hallDays?: number;
   needsGrounds?: boolean;
+  // Set when staff entered an old stay after the fact (for the books)
+  pastRecord?: boolean | { entered_at?: string; entered_by?: string | null; entered_by_name?: string | null };
 }
 
 export interface Booking {

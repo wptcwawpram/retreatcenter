@@ -135,6 +135,7 @@ function NewBookingDialog({
   const [recordPaid, setRecordPaid] = useState("");
   const [recordMethod, setRecordMethod] = useState("CASH");
   const [recordPaidOn, setRecordPaidOn] = useState("");
+  const [recordBookedOn, setRecordBookedOn] = useState("");
   const todayStr = new Date().toISOString().split("T")[0];
   const isPastDate = !!checkIn && checkIn < todayStr;
 
@@ -252,7 +253,7 @@ function NewBookingDialog({
     setNeedsHall(false); setSelectedHall(""); setHallDays(1); setNeedsGrounds(false);
     setCheckIn(""); setCheckOut(""); setSpecialRequests("");
     setDiscountType("amount"); setDiscountValue("");
-    setPastRecord(false); setRecordStatus("CHECKED_OUT"); setRecordPaid(""); setRecordMethod("CASH"); setRecordPaidOn("");
+    setPastRecord(false); setRecordStatus("CHECKED_OUT"); setRecordPaid(""); setRecordMethod("CASH"); setRecordPaidOn(""); setRecordBookedOn("");
     setError(""); setSuccess("");
   }, []);
 
@@ -331,6 +332,7 @@ function NewBookingDialog({
                 paid_amount: parseFloat(recordPaid) || 0,
                 method: recordMethod,
                 paid_on: recordPaidOn || checkIn,
+                booked_on: recordBookedOn || checkIn,
               }
             : undefined,
         }),
@@ -727,6 +729,11 @@ function NewBookingDialog({
               </label>
               {pastRecord && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs">Date the booking was made</Label>
+                    <Input type="date" value={recordBookedOn || checkIn} max={checkIn || undefined} onChange={(e) => setRecordBookedOn(e.target.value)} className="h-9" />
+                    <p className="text-[11px] text-muted-foreground">Shows as the booking date. Today&apos;s entry is still noted on the booking and in the Audit Log.</p>
+                  </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Stay status</Label>
                     <select value={recordStatus} onChange={(e) => setRecordStatus(e.target.value as typeof recordStatus)}
@@ -787,6 +794,16 @@ function NewBookingDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+// Past records: the booking date is the real one; this says when/who typed it in.
+function pastRecordInfo(b: { selection?: BookingWithGuest["selection"] }) {
+  const pr = b.selection?.pastRecord;
+  if (!pr) return null;
+  const at = typeof pr === "object" ? pr.entered_at : undefined;
+  const by = typeof pr === "object" ? pr.entered_by_name : undefined;
+  const when = at ? formatDate(at) : "later";
+  return { when, title: `Past record entered ${at ? `${formatDate(at)} ${formatTime(at)}` : "later"}${by ? ` by ${by}` : ""}` };
 }
 
 // ─── Edit Booking Dialog ──────────────────────────────────────────────
@@ -915,6 +932,8 @@ function EditBookingDialog({
         selectedRoom: roomMode === "individual" ? selectedRoom : undefined,
         roomQuantities: roomMode === "group" ? roomQuantities : undefined,
         needsHall, selectedHall, hallDays, needsGrounds,
+        // keep the "entered later" marker on past records
+        ...(sel?.pastRecord ? { pastRecord: sel.pastRecord } : {}),
       };
 
       await updateBookingFull(booking.id, {
@@ -1417,12 +1436,19 @@ export default function BookingsPage() {
         <p className="text-xs text-muted-foreground">{b.guest?.phone ?? "—"}</p>
       </div>
     )},
-    { header: "Booked", accessor: (b) => (
-      <div className="text-xs">
-        <p>{formatDate(b.created_at)}</p>
-        <p className="text-muted-foreground">{formatTime(b.created_at)}</p>
-      </div>
-    )},
+    { header: "Booked", accessor: (b) => {
+      const pr = pastRecordInfo(b);
+      return (
+        <div className="text-xs">
+          <p>{formatDate(b.created_at)}</p>
+          {pr ? (
+            <p className="text-[10px] text-amber-600" title={pr.title}>Entered {pr.when}</p>
+          ) : (
+            <p className="text-muted-foreground">{formatTime(b.created_at)}</p>
+          )}
+        </div>
+      );
+    }},
     { header: "Check-in", accessor: (b) => <span className="text-sm">{formatDate(b.check_in)}</span> },
     { header: "Check-out", accessor: (b) => <span className="text-sm">{formatDate(b.check_out)}</span> },
     { header: "Payment", accessor: (b) => {
@@ -1609,7 +1635,10 @@ export default function BookingsPage() {
                 <section className="space-y-2">
                   <h3 className="text-sm font-semibold flex items-center gap-2"><CalendarCheck className="h-4 w-4 text-sidebar-primary" />Booking</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 rounded-xl border border-border/60 bg-card p-4">
-                    <Field label="Booked On" value={`${formatDate(viewItem.created_at)} · ${formatTime(viewItem.created_at)}`} />
+                    <Field label="Booked On" value={pastRecordInfo(viewItem) ? formatDate(viewItem.created_at) : `${formatDate(viewItem.created_at)} · ${formatTime(viewItem.created_at)}`} />
+                    {pastRecordInfo(viewItem) && (
+                      <Field label="Entered into system" value={pastRecordInfo(viewItem)!.title} />
+                    )}
                     <Field label="Source" value={viewItem.source} />
                     <Field label="Type" value={viewItem.booking_type} />
                     <Field label="Check-in" value={formatDate(viewItem.check_in)} />

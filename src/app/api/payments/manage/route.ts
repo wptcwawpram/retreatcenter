@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -14,11 +15,11 @@ async function getAuthUser() {
 }
 
 type SC = ReturnType<typeof serviceClient>;
-function serviceClient() {
+function serviceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -72,7 +73,7 @@ export async function DELETE(request: NextRequest) {
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: "Payment id is required" }, { status: 400 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
     const { data: payment } = await supabase.from("payments").select("id, booking_id").eq("id", id).single();
     if (!payment) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
 
@@ -108,7 +109,7 @@ export async function PATCH(request: NextRequest) {
     const { id, amount, method, status, account_id, booking_id, notes } = body;
     if (!id) return NextResponse.json({ error: "Payment id is required" }, { status: 400 });
 
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
     const { data: old } = await supabase.from("payments").select("*").eq("id", id).single();
     if (!old) return NextResponse.json({ error: "Payment not found" }, { status: 404 });
 

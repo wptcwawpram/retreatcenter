@@ -25,6 +25,7 @@ import {
   ClipboardCheck,
   Blocks,
   DoorOpen,
+  History,
 } from "lucide-react";
 import { useState } from "react";
 import Image from "next/image";
@@ -85,6 +86,7 @@ const navGroups = [
     items: [
       { label: "Form Builder", href: "/dashboard/form-builder", icon: Blocks },
       { label: "Site Images", href: "/dashboard/images", icon: ImageIcon },
+      { label: "Audit Log", href: "/dashboard/audit", icon: History },
       { label: "Settings", href: "/dashboard/settings", icon: Settings },
     ],
   },

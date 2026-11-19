@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -13,11 +14,11 @@ async function getAuthUser() {
   return user;
 }
 
-function serviceClient() {
+function serviceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     if (!booking_id) return NextResponse.json({ error: "booking_id is required" }, { status: 400 });
 
     const ids: string[] = Array.isArray(room_ids) ? room_ids.filter(Boolean) : [];
-    const supabase = serviceClient();
+    const supabase = serviceClient(user?.id);
 
     // 1. Keep the array column in sync (used by the calendar)
     const { error: updErr } = await supabase

@@ -4,12 +4,13 @@ import { sendSms } from "@/lib/hubtel-sms";
 import { notifyAdmin } from "@/lib/notify-admin";
 import { renderMessage } from "@/lib/message-templates";
 import { cookies } from "next/headers";
+import { actorHeaders } from "@/lib/audit";
 
-function createServiceClient() {
+function createServiceClient(actorId?: string | null) {
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { cookies: { getAll: () => [], setAll: () => {} } },
+    { cookies: { getAll: () => [], setAll: () => {} }, global: { headers: actorHeaders(actorId) } },
   );
 }
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Missing booking_id or action" }, { status: 400 });
     }
 
-    const supabase = createServiceClient();
+    const supabase = createServiceClient(user?.id);
 
     const { data: booking, error: fetchError } = await supabase
       .from("bookings")
