@@ -40,6 +40,7 @@ const TABLE_LABELS: Record<string, string> = {
   inventory_items: "Inventory item",
   complaints: "Complaint",
   housekeeping_tasks: "Housekeeping task",
+  inventory_condition_log: "Item condition note",
 };
 
 const ACTION_META = {

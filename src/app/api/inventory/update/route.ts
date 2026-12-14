@@ -39,6 +39,18 @@ export async function POST(request: NextRequest) {
     if (!id || !updates) return NextResponse.json({ error: "id and updates required" }, { status: 400 });
 
     const supabase = serviceClient(user?.id);
+
+    // The total owned can't drop below what's marked faulty / under repair
+    if (updates.quantity !== undefined) {
+      const { data: cur } = await supabase.from("inventory_items").select("qty_faulty, qty_repair").eq("id", id).maybeSingle();
+      const notWorking = ((cur as { qty_faulty?: number } | null)?.qty_faulty || 0) + ((cur as { qty_repair?: number } | null)?.qty_repair || 0);
+      if (Number(updates.quantity) < notWorking) {
+        return NextResponse.json({ error: `${notWorking} of these are faulty or under repair, so the total can't be less than ${notWorking}. Mark them repaired or written off first.` }, { status: 400 });
+      }
+    }
+    // Condition counts only change through Report fault / Repair / Write off
+    delete updates.qty_faulty; delete updates.qty_repair; delete updates.qty_written_off;
+
     const { error } = await supabase.from("inventory_items").update(updates).eq("id", id);
     if (error) throw error;
 

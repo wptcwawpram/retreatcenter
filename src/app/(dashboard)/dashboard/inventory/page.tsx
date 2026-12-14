@@ -13,8 +13,9 @@ import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { formatCurrency } from "@/lib/format";
 import {
   Loader2, Edit2, Trash2, AlertCircle, Package, AlertTriangle,
-  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download,
+  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download, Wrench,
 } from "lucide-react";
+import { InventoryConditionDialog, conditionCounts } from "@/components/dashboard/inventory-condition-dialog";
 import { downloadCSV } from "@/lib/export-csv";
 import { cn } from "@/lib/utils";
 import type { InventoryItem } from "@/lib/supabase/types";
@@ -46,15 +47,23 @@ export default function InventoryPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<InventoryItem | null>(null);
+  const [conditionItem, setConditionItem] = useState<InventoryItem | null>(null);
+  const [onlyNotWorking, setOnlyNotWorking] = useState(false);
   const { pendingIds, scheduleDelete } = useUndoableDelete(refetch);
 
   const allItems = useMemo(() => (items || []).filter((i) => !pendingIds.has(i.id)), [items, pendingIds]);
 
   // Filter by location
   const filteredItems = useMemo(() => {
-    if (activeLocation === "All") return allItems;
-    return allItems.filter((i) => i.location === activeLocation);
-  }, [allItems, activeLocation]);
+    let list = activeLocation === "All" ? allItems : allItems.filter((i) => i.location === activeLocation);
+    if (onlyNotWorking) list = list.filter((i) => conditionCounts(i).notWorking > 0);
+    return list;
+  }, [allItems, activeLocation, onlyNotWorking]);
+
+  // Low stock counts what actually WORKS (3 washing machines, 2 broken = 1)
+  const isLow = (i: InventoryItem) => conditionCounts(i).working <= i.min_quantity;
+  const notWorkingItems = allItems.filter((i) => conditionCounts(i).notWorking > 0);
+  const notWorkingUnits = notWorkingItems.reduce((n, i) => n + conditionCounts(i).notWorking, 0);
 
   // Stats per location
   const locationStats = useMemo(() => {
@@ -63,13 +72,13 @@ export default function InventoryPage() {
       const locItems = allItems.filter((i) => i.location === loc);
       stats[loc] = {
         total: locItems.length,
-        lowStock: locItems.filter((i) => i.quantity <= i.min_quantity).length,
+        lowStock: locItems.filter((i) => conditionCounts(i).working <= i.min_quantity).length,
       };
     });
     return stats;
   }, [allItems]);
 
-  const totalLowStock = allItems.filter((i) => i.quantity <= i.min_quantity).length;
+  const totalLowStock = allItems.filter((i) => conditionCounts(i).working <= i.min_quantity).length;
 
   if (loading) {
     return (
@@ -83,8 +92,8 @@ export default function InventoryPage() {
     { name: "name", label: "Item Name", required: true, placeholder: "e.g. Bed Sheets (Double)" },
     { name: "location", label: "Location", type: "select", required: true, options: LOCATION_VALUES.map((l) => ({ label: l, value: l })), defaultValue: activeLocation !== "All" ? activeLocation : "" },
     { name: "category", label: "Category", type: "select", required: true, options: CATEGORIES.map((c) => ({ label: c, value: c })) },
-    { name: "quantity", label: "Quantity", type: "number", required: true, min: 0 },
-    { name: "min_quantity", label: "Min Stock Level", type: "number", required: true, min: 0 },
+    { name: "quantity", label: "Total Owned", type: "number", required: true, min: 0 },
+    { name: "min_quantity", label: "Min Working / In Stock", type: "number", required: true, min: 0 },
     { name: "unit", label: "Unit", type: "select", required: true, options: UNITS.map((u) => ({ label: u, value: u })), defaultValue: "pieces" },
     { name: "cost_per_unit", label: "Cost/Unit (GH₵)", type: "number", min: 0, step: 0.01 },
     { name: "supplier", label: "Supplier", placeholder: "Supplier name" },
@@ -141,28 +150,52 @@ export default function InventoryPage() {
     { header: "Category", accessor: (i) => (
       <Badge variant="outline" className="text-[11px] font-medium">{i.category}</Badge>
     )},
-    { header: "Qty", accessor: (i) => (
-      <span className={cn("font-bold text-sm", i.quantity <= i.min_quantity && "text-red-600")}>
-        {i.quantity} <span className="text-xs font-normal text-muted-foreground">{i.unit}</span>
-      </span>
-    ), className: "text-center" },
+    { header: "Qty", accessor: (i) => {
+      const c = conditionCounts(i);
+      return (
+        <div className="leading-tight">
+          <span className={cn("font-bold text-sm", isLow(i) && "text-red-600")}>
+            {c.notWorking > 0 ? c.working : i.quantity} <span className="text-xs font-normal text-muted-foreground">{c.notWorking > 0 ? "working" : i.unit}</span>
+          </span>
+          {c.notWorking > 0 && (
+            <p className="text-[10px] text-muted-foreground tabular-nums">of {c.owned} owned</p>
+          )}
+        </div>
+      );
+    }, className: "text-center" },
     { header: "Min", accessor: (i) => (
       <span className="text-sm text-muted-foreground">{i.min_quantity}</span>
     ), className: "text-center" },
     { header: "Cost/Unit", accessor: (i) => (
       <span className="text-sm tabular-nums">{formatCurrency(Number(i.cost_per_unit))}</span>
     )},
-    { header: "Status", accessor: (i) => (
-      i.quantity <= i.min_quantity ? (
-        <Badge className="bg-red-500/10 text-red-400 border-red-500/20 border text-[11px] gap-1">
-          <AlertTriangle className="h-3 w-3" /> Low Stock
-        </Badge>
-      ) : (
-        <Badge className="bg-teal-500/10 text-teal-400 border-teal-500/20 border text-[11px]">In Stock</Badge>
-      )
-    )},
+    { header: "Status", accessor: (i) => {
+      const c = conditionCounts(i);
+      return (
+        <div className="flex flex-wrap gap-1">
+          {isLow(i) ? (
+            <Badge className="bg-red-500/10 text-red-400 border-red-500/20 border text-[11px] gap-1">
+              <AlertTriangle className="h-3 w-3" /> Low Stock
+            </Badge>
+          ) : (
+            <Badge className="bg-teal-500/10 text-teal-400 border-teal-500/20 border text-[11px]">In Stock</Badge>
+          )}
+          {c.notWorking > 0 && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); setConditionItem(i); }}>
+              <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 border text-[11px] gap-1 cursor-pointer">
+                <Wrench className="h-3 w-3" />
+                {c.faulty > 0 && `${c.faulty} faulty`}{c.faulty > 0 && c.repair > 0 && " · "}{c.repair > 0 && `${c.repair} in repair`}
+              </Badge>
+            </button>
+          )}
+        </div>
+      );
+    }},
     { header: "", accessor: (i) => (
       <div className="flex items-center gap-0.5">
+        <Button variant="ghost" size="icon-xs" title="Condition: report fault, repair, write off" aria-label={`Condition of ${i.name}`} onClick={(e) => { e.stopPropagation(); setConditionItem(i); }}>
+          <Wrench className="h-3.5 w-3.5" />
+        </Button>
         <Button variant="ghost" size="icon-xs" onClick={(e) => { e.stopPropagation(); setEditItem(i); }}>
           <Edit2 className="h-3.5 w-3.5" />
         </Button>
@@ -177,12 +210,10 @@ export default function InventoryPage() {
     <div className="space-y-5">
       <PageHeader title="Inventory" description="Track supplies across all WPTC blocks and locations" action={{ label: "Add Item", onClick: () => setShowAdd(true) }}>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => {
-          downloadCSV("inventory", ["Item", "Location", "Quantity", "Status"], filteredItems.map((i) => [
-            i.name,
-            i.location,
-            `${i.quantity} ${i.unit}`,
-            i.quantity <= i.min_quantity ? "Low Stock" : "In Stock",
-          ]));
+          downloadCSV("inventory", ["Item", "Location", "Owned", "Working", "Faulty", "Under repair", "Written off", "Unit", "Status"], filteredItems.map((i) => {
+            const c = conditionCounts(i);
+            return [i.name, i.location, c.owned, c.working, c.faulty, c.repair, c.writtenOff, i.unit, isLow(i) ? "Low Stock" : "In Stock"];
+          }));
         }}>
           <Download className="h-3.5 w-3.5" />Export CSV
         </Button>
@@ -196,6 +227,25 @@ export default function InventoryPage() {
             <span className="font-semibold">{totalLowStock} item{totalLowStock > 1 ? "s" : ""}</span> below minimum stock level
           </p>
         </div>
+      )}
+
+      {/* Not working alert */}
+      {notWorkingItems.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setOnlyNotWorking((v) => !v)}
+          className={cn(
+            "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-colors",
+            onlyNotWorking ? "bg-amber-500/15 border-amber-500/40" : "bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15",
+          )}
+        >
+          <Wrench className="h-4 w-4 shrink-0 text-amber-600" />
+          <p className="text-sm flex-1">
+            <span className="font-semibold">{notWorkingUnits} not working</span> across {notWorkingItems.length} item{notWorkingItems.length > 1 ? "s" : ""}
+            <span className="text-muted-foreground"> ({notWorkingItems.slice(0, 3).map((i) => i.name).join(", ")}{notWorkingItems.length > 3 ? "..." : ""})</span>
+          </p>
+          <span className="text-xs font-medium text-amber-700 dark:text-amber-400 shrink-0">{onlyNotWorking ? "Show all" : "Show only these"}</span>
+        </button>
       )}
 
       {/* Location tabs */}
@@ -249,8 +299,17 @@ export default function InventoryPage() {
         data={filteredItems}
         keyExtractor={(i) => i.id}
         total={filteredItems.length}
-        emptyMessage={activeLocation === "All" ? "No items in inventory" : `No items in ${activeLocation}`}
+        emptyMessage={onlyNotWorking ? "Everything here is working" : activeLocation === "All" ? "No items in inventory" : `No items in ${activeLocation}`}
       />
+
+      {conditionItem && (
+        <InventoryConditionDialog
+          key={conditionItem.id}
+          item={conditionItem}
+          onOpenChange={(o) => { if (!o) setConditionItem(null); }}
+          onChanged={refetch}
+        />
+      )}
 
       <FormDialog open={showAdd} onOpenChange={setShowAdd} title="Add Inventory Item" fields={itemFields} onSubmit={handleAdd} submitLabel="Add Item" />
 

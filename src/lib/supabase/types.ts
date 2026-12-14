@@ -172,6 +172,10 @@ export interface InventoryItem {
   supplier: string | null;
   last_restocked: string | null;
   created_at: string;
+  // Condition tracking (migration-inventory-condition.sql); working = quantity - faulty - repair
+  qty_faulty?: number;
+  qty_repair?: number;
+  qty_written_off?: number;
 }
 
 export interface Event {
