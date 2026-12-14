@@ -74,6 +74,7 @@ function actorDisplay(r: AuditRow) {
     case "website": return { name: "Website guest", icon: Globe };
     case "paystack": return { name: "Paystack (online payment)", icon: CreditCard };
     case "onboarding": return { name: "Staff onboarding", icon: User };
+    case "import": return { name: "Inventory import", icon: Database };
     case "database": return { name: "Direct database edit", icon: Database };
     default: return { name: "System", icon: Cpu };
   }

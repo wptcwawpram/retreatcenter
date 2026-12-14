@@ -13,7 +13,7 @@ import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { formatCurrency } from "@/lib/format";
 import {
   Loader2, Edit2, Trash2, AlertCircle, Package, AlertTriangle,
-  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download, Wrench,
+  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download, Wrench, Briefcase, Tent, Sofa, Hammer,
 } from "lucide-react";
 import { InventoryConditionDialog, conditionCounts } from "@/components/dashboard/inventory-condition-dialog";
 import { downloadCSV } from "@/lib/export-csv";
@@ -34,6 +34,11 @@ const LOCATIONS = [
   { value: "Public Washroom & Laundry", label: "Washroom & Laundry", icon: ShowerHead, description: "Public washroom and laundry block" },
   { value: "Workers Quarters", label: "Workers Quarters", icon: Users, description: "3 staff rooms and store" },
   { value: "Garage", label: "Garage", icon: Car, description: "Vehicle parking and storage" },
+  { value: "CEO's Office", label: "CEO's Office", icon: Briefcase, description: "CEO's office" },
+  { value: "Faith Hall", label: "Faith Hall", icon: Church, description: "Conference / worship hall, sound equipment" },
+  { value: "Pavilion", label: "Pavilion", icon: Tent, description: "Open-air pavilion" },
+  { value: "Common Room", label: "Common Room", icon: Sofa, description: "Shared lounge" },
+  { value: "Grounds & Tools", label: "Grounds & Tools", icon: Hammer, description: "Generators, mowers, pumps, tanks, outdoor equipment" },
 ] as const;
 
 const LOCATION_VALUES = LOCATIONS.filter((l) => l.value !== "All").map((l) => l.value);
