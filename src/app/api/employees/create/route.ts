@@ -5,6 +5,7 @@ import { sendSms } from "@/lib/hubtel-sms";
 import { renderMessage } from "@/lib/message-templates";
 import crypto from "crypto";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 function getAppUrl() {
   if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
@@ -133,7 +134,7 @@ export async function POST(request: NextRequest) {
       employee: { id: authUserId, full_name, phone: phoneFormatted, role: role || "receptionist" },
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Unknown error";
+    const msg = errMessage(error) || "Unknown error";
     console.error("Employee creation error:", msg, error);
     return NextResponse.json({ error: `Failed to create employee: ${msg}` }, { status: 500 });
   }

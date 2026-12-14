@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, trashId: trash.id });
   } catch (error) {
     console.error("Trash POST error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to move to bin";
+    const msg = errMessage(error) || "Failed to move to bin";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
@@ -133,7 +134,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true, entity_type: trash.entity_type, entity_id: trash.entity_id });
   } catch (error) {
     console.error("Trash PATCH error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to restore";
+    const msg = errMessage(error) || "Failed to restore";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

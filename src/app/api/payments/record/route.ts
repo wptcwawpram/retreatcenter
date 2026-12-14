@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, payments: createdPayments, newPaid, newBalance, payStatus });
   } catch (error) {
     console.error("Record payment error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to record payment";
+    const msg = errMessage(error) || "Failed to record payment";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

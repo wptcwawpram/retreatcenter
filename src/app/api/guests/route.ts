@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 // Staff guest register. Runs server-side with the service role so it works for
 // every signed-in staff role regardless of table policies, and gives clear errors.
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, guest: data });
   } catch (error) {
     console.error("Create guest error:", error);
-    const msg = error instanceof Error ? error.message : "Could not register the guest";
+    const msg = errMessage(error) || "Could not register the guest";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
@@ -92,7 +93,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Update guest error:", error);
-    const msg = error instanceof Error ? error.message : "Could not update the guest";
+    const msg = errMessage(error) || "Could not update the guest";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

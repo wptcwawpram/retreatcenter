@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, room_ids: ids });
   } catch (error) {
     console.error("Assign rooms error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to assign rooms";
+    const msg = errMessage(error) || "Failed to assign rooms";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

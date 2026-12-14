@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -90,7 +91,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Delete payment error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to delete payment";
+    const msg = errMessage(error) || "Failed to delete payment";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
@@ -146,7 +147,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Edit payment error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to edit payment";
+    const msg = errMessage(error) || "Failed to edit payment";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

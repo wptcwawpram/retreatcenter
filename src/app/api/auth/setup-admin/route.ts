@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { errMessage } from "@/lib/errors";
 
 function createServiceClient() {
   return createServerClient(
@@ -87,7 +88,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("Admin setup error:", error);
-    const msg = error instanceof Error ? error.message : (typeof error === "object" && error !== null ? JSON.stringify(error) : String(error));
+    const msg = errMessage(error) || (typeof error === "object" && error !== null ? JSON.stringify(error) : String(error));
     return NextResponse.json({ error: "Setup failed", details: msg }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { errMessage } from "@/lib/errors";
 
 // Read-only access to the audit log. Admins, or staff given "Audit Log" access.
 
@@ -78,6 +79,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ rows: data || [], total: count || 0, pageSize: PAGE_SIZE, staff: staff || [] });
   } catch (error) {
     console.error("Audit log error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load the audit log" }, { status: 500 });
+    return NextResponse.json({ error: errMessage(error) || "Could not load the audit log" }, { status: 500 });
   }
 }

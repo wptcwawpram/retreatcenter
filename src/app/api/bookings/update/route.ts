@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { selectionHasApartment, checkApartment } from "@/lib/holy-family";
 import { actorHeaders } from "@/lib/audit";
+import { errMessage } from "@/lib/errors";
 
 async function getAuthUser() {
   const cookieStore = await cookies();
@@ -86,7 +87,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true, data });
   } catch (error) {
     console.error("Update booking error:", error);
-    const msg = error instanceof Error ? error.message : "Failed to update booking";
+    const msg = errMessage(error) || "Failed to update booking";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

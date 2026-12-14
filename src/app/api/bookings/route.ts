@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { actorHeaders } from "@/lib/audit";
 import { notifyAdmin } from "@/lib/notify-admin";
 import { selectionHasApartment, checkApartment } from "@/lib/holy-family";
+import { errMessage } from "@/lib/errors";
 
 // Use service role key so public booking form can insert without auth
 function createServiceClient(actorId?: string | null, source?: string) {
@@ -288,7 +289,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error("Booking creation error:", error);
-    const message = error instanceof Error ? error.message : "Failed to create booking";
+    const message = errMessage(error) || "Failed to create booking";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { errMessage } from "@/lib/errors";
 
 async function createAuthClient() {
   const cookieStore = await cookies();
@@ -250,7 +251,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, count: result.data!.length, message: `Seeded ${result.data!.length} rooms` });
   } catch (error) {
     console.error("Room seed error:", error);
-    const msg = error instanceof Error ? error.message : (typeof error === "object" && error !== null ? JSON.stringify(error) : String(error));
+    const msg = errMessage(error) || (typeof error === "object" && error !== null ? JSON.stringify(error) : String(error));
     return NextResponse.json({ error: "Failed to seed rooms", details: msg }, { status: 500 });
   }
 }
