@@ -28,7 +28,8 @@ const LOCATIONS = [
   { value: "Faith Block", label: "Faith Block", icon: Church, description: "Rooms 1-12, Suite 1 & 2" },
   { value: "Dominion Block", label: "Dominion Block", icon: Home, description: "Rooms 13-21" },
   { value: "Holy Family", label: "Holy Family", icon: Home, description: "3 rooms, hall, dining, kitchen" },
-  { value: "Dining", label: "Dining", icon: ChefHat, description: "Main kitchen & dining area" },
+  // Stored as "Dining" in the database; shown as Kitchen & Dining
+  { value: "Dining", label: "Kitchen & Dining", icon: ChefHat, description: "Main kitchen and dining hall: stoves, freezers, fufu machines, gas, utensils" },
   { value: "Store", label: "Store", icon: Warehouse, description: "Main store rooms" },
   { value: "Reception Store", label: "Reception Store", icon: Store, description: "Store room in reception" },
   { value: "Public Washroom & Laundry", label: "Washroom & Laundry", icon: ShowerHead, description: "Public washroom and laundry block" },
@@ -41,6 +42,7 @@ const LOCATIONS = [
   { value: "Grounds & Tools", label: "Grounds & Tools", icon: Hammer, description: "Generators, mowers, pumps, tanks, outdoor equipment" },
 ] as const;
 
+const locLabel = (v: string) => LOCATIONS.find((l) => l.value === v)?.label ?? v;
 const LOCATION_VALUES = LOCATIONS.filter((l) => l.value !== "All").map((l) => l.value);
 
 const CATEGORIES = ["Bedding", "Toiletries", "Cleaning", "Kitchen", "Electronics", "Furniture", "Maintenance", "Office", "Utensils", "Appliances", "Other"];
@@ -95,7 +97,7 @@ export default function InventoryPage() {
 
   const itemFields: FormField[] = [
     { name: "name", label: "Item Name", required: true, placeholder: "e.g. Bed Sheets (Double)" },
-    { name: "location", label: "Location", type: "select", required: true, options: LOCATION_VALUES.map((l) => ({ label: l, value: l })), defaultValue: activeLocation !== "All" ? activeLocation : "" },
+    { name: "location", label: "Location", type: "select", required: true, options: LOCATIONS.filter((l) => l.value !== "All").map((l) => ({ label: l.label, value: l.value })), defaultValue: activeLocation !== "All" ? activeLocation : "" },
     { name: "category", label: "Category", type: "select", required: true, options: CATEGORIES.map((c) => ({ label: c, value: c })) },
     { name: "quantity", label: "Total Owned", type: "number", required: true, min: 0 },
     { name: "min_quantity", label: "Min Working / In Stock", type: "number", required: true, min: 0 },
@@ -148,7 +150,7 @@ export default function InventoryPage() {
       <div>
         <span className="font-medium text-sm">{i.name}</span>
         {activeLocation === "All" && (
-          <p className="text-[11px] text-muted-foreground">{i.location}</p>
+          <p className="text-[11px] text-muted-foreground">{locLabel(i.location)}</p>
         )}
       </div>
     )},
@@ -217,7 +219,7 @@ export default function InventoryPage() {
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => {
           downloadCSV("inventory", ["Item", "Location", "Owned", "Working", "Faulty", "Under repair", "Written off", "Unit", "Status"], filteredItems.map((i) => {
             const c = conditionCounts(i);
-            return [i.name, i.location, c.owned, c.working, c.faulty, c.repair, c.writtenOff, i.unit, isLow(i) ? "Low Stock" : "In Stock"];
+            return [i.name, locLabel(i.location), c.owned, c.working, c.faulty, c.repair, c.writtenOff, i.unit, isLow(i) ? "Low Stock" : "In Stock"];
           }));
         }}>
           <Download className="h-3.5 w-3.5" />Export CSV
@@ -304,7 +306,7 @@ export default function InventoryPage() {
         data={filteredItems}
         keyExtractor={(i) => i.id}
         total={filteredItems.length}
-        emptyMessage={onlyNotWorking ? "Everything here is working" : activeLocation === "All" ? "No items in inventory" : `No items in ${activeLocation}`}
+        emptyMessage={onlyNotWorking ? "Everything here is working" : activeLocation === "All" ? "No items in inventory" : `No items in ${locLabel(activeLocation)}`}
       />
 
       {conditionItem && (
