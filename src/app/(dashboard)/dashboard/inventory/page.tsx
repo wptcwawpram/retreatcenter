@@ -13,7 +13,7 @@ import { useUndoableDelete } from "@/hooks/use-undoable-delete";
 import { formatCurrency } from "@/lib/format";
 import {
   Loader2, Edit2, Trash2, AlertCircle, Package, AlertTriangle,
-  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download, Wrench, Briefcase, Tent, Sofa, Hammer,
+  Building2, ChefHat, Warehouse, Church, Home, ShowerHead, Users, Store, Car, Download, Wrench, UtensilsCrossed, Briefcase, Tent, Sofa, Hammer,
 } from "lucide-react";
 import { InventoryConditionDialog, conditionCounts } from "@/components/dashboard/inventory-condition-dialog";
 import { downloadCSV } from "@/lib/export-csv";
@@ -28,8 +28,8 @@ const LOCATIONS = [
   { value: "Faith Block", label: "Faith Block", icon: Church, description: "Rooms 1-12, Suite 1 & 2" },
   { value: "Dominion Block", label: "Dominion Block", icon: Home, description: "Rooms 13-21" },
   { value: "Holy Family", label: "Holy Family", icon: Home, description: "3 rooms, hall, dining, kitchen" },
-  // Stored as "Dining" in the database; shown as Kitchen & Dining
-  { value: "Dining", label: "Kitchen & Dining", icon: ChefHat, description: "Main kitchen and dining hall: stoves, freezers, fufu machines, gas, utensils" },
+  { value: "Kitchen", label: "Kitchen", icon: ChefHat, description: "Cooking area: stoves, freezers, fufu machines, gas, utensils" },
+  { value: "Dining", label: "Dining", icon: UtensilsCrossed, description: "Dining hall: tables, chairs, serving" },
   { value: "Store", label: "Store", icon: Warehouse, description: "Main store rooms" },
   { value: "Reception Store", label: "Reception Store", icon: Store, description: "Store room in reception" },
   { value: "Public Washroom & Laundry", label: "Washroom & Laundry", icon: ShowerHead, description: "Public washroom and laundry block" },
